@@ -97,11 +97,13 @@ Live PLC (whole program tags)  or  Assessment replay
 - Mock panels (PE + tracking as *examples* of wider program watch)
 - Architecture locked to **assessment baseline → anomaly**
 
-### Phase 1 — Assessment + baseline (first real piece)
-- Define assessment recipe (perfect-condition run checklist)
-- Capture whole-program tag set from Site Forge workbook / L5X
-- Save versioned `workspace/baselines/<site>/<stamp>/baseline.json`
-- Replay assessment CSV offline; prove “this is good”
+### Phase 1 — Assessment + baseline (done in scaffold)
+- Recipe: `tools/recipes/assessment_perfect.json`
+- Engine: `tools/scripts/argus_baseline.py` (`assess-mock`, `list`, `compare`)
+- Watchlist from Site Forge workbook (whole program tags)
+- Freeze `workspace/baselines/<site>/<stamp>/baseline.json`
+- UI: **Run assessment · freeze baseline** + drift compare demo
+- Next: replace mock perfect stream with live/replay capture during assessment
 
 ### Phase 2 — Anomaly vs baseline
 - Live or shift replay compared to frozen baseline bands

@@ -6,4 +6,8 @@ contextBridge.exposeInMainWorld('argusAPI', {
   close: () => ipcRenderer.send('window-close'),
   openSister: (app) => ipcRenderer.invoke('open-sister', app || ''),
   getPaths: () => ipcRenderer.invoke('get-paths'),
+  baselineAssess: (data) => ipcRenderer.invoke('baseline-assess', data || {}),
+  baselineList: (data) => ipcRenderer.invoke('baseline-list', data || {}),
+  baselineCompare: (data) => ipcRenderer.invoke('baseline-compare', data || {}),
+  baselineWatchlist: (data) => ipcRenderer.invoke('baseline-watchlist', data || {}),
 });

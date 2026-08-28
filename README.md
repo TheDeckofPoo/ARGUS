@@ -28,13 +28,19 @@ PE chatter and tracking drift are early detectors inside that model, not the who
 | **PRISM** | Vector knowledge (prints, gold L5X, twin gaps) |
 | **ARGUS** | Runtime supervision (PE chatter, tracking, advisories) |
 
-## Status (v0 scaffold)
+## Status
 
-- Electron shell + dashboard UI skeleton
-- Mock / offline panels for PE chatter + tracking health
-- Roadmap in `docs/ARCHITECTURE.md`
+### Phase 0 — Scaffold
+- Electron shell + desktop icon
+- Mock PE / tracking sample panels
 
-**Not yet:** live Logix/OPC tag stream, write-backs to PLC, SpaceXAI live coach.
+### Phase 1 — Assessment + baseline (now)
+- **Run assessment · freeze baseline** (perfect-condition mock stream)
+- Watchlist pulled from Site Forge `autogen_workbook.json` when present
+- Baselines: `workspace/baselines/<site>/<stamp>/baseline.json`
+- **Compare vs baseline (inject drift demo)** to prove anomaly detection
+
+**Not yet:** live Logix/OPC capture during assessment, write-backs, SpaceXAI coach.
 
 ## Layout
 

@@ -87,10 +87,23 @@
       <button type="button" id="btn-connect" class="w-full py-2 rounded-xl text-xs font-semibold bg-cyan-900/40 border border-cyan-700 text-cyan-200 hover:bg-cyan-900/60">
         <i class="fa-solid fa-plug mr-1"></i>Connect (mock)
       </button>
-      <p class="text-[9px] text-slate-600 leading-relaxed">
-        Model: run an <strong class="text-slate-400">assessment</strong> in perfect conditions → freeze baseline →
-        watch the <strong class="text-slate-400">whole PLC</strong> for abnormalities. PE/tracking panels are examples of that watch.
-      </p>
+
+      <div class="border-t border-slate-800 pt-3 space-y-2">
+        <div class="text-xs uppercase tracking-wider text-slate-500">Phase 1 · Assessment</div>
+        <p class="text-[9px] text-slate-600 leading-relaxed">
+          Perfect-condition run → freeze <span class="mono text-slate-400">baseline.json</span> for this site.
+          Uses Site Forge workbook tags when available.
+        </p>
+        <button type="button" id="btn-assess" class="w-full py-2 rounded-xl text-xs font-semibold bg-amber-950/50 border border-amber-700/60 text-amber-200 hover:bg-amber-950/80">
+          <i class="fa-solid fa-clipboard-check mr-1"></i>Run assessment · freeze baseline
+        </button>
+        <button type="button" id="btn-compare-drift" class="w-full py-1.5 rounded-lg text-[10px] border border-slate-700 text-slate-300 hover:border-amber-700/50">
+          <i class="fa-solid fa-chart-line mr-1"></i>Compare vs baseline (inject drift demo)
+        </button>
+        <div id="baseline-status" class="text-[9px] text-slate-500 mono leading-relaxed">No baseline loaded yet.</div>
+        <div id="baseline-list" class="max-h-28 overflow-y-auto space-y-1 text-[9px] text-slate-500"></div>
+      </div>
+
       <div class="text-[10px] text-slate-500 border-t border-slate-800 pt-2">
         <div class="font-medium text-slate-400 mb-1">Suite</div>
         <div>Build → <span class="text-violet-400">Site Forge</span></div>

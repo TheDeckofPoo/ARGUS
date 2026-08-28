@@ -155,6 +155,89 @@
   $('btn-open-siteforge')?.addEventListener('click', () => api.openSister?.('siteforge'));
   $('btn-open-prism')?.addEventListener('click', () => api.openSister?.('prism'));
 
+  async function refreshBaselines() {
+    if (typeof api.baselineList !== 'function') return;
+    const site = $('conn-site')?.value || '';
+    const res = await api.baselineList({ site });
+    const host = $('baseline-list');
+    if (!res?.ok) {
+      if ($('baseline-status')) $('baseline-status').textContent = res?.error || 'List failed';
+      return;
+    }
+    const items = res.baselines || [];
+    if ($('baseline-status')) {
+      $('baseline-status').textContent = items.length
+        ? `Latest: ${items[0].site} · ${items[0].stamp} · ${items[0].metric_count} metrics`
+        : 'No baseline yet — run assessment under perfect conditions.';
+    }
+    if (host) {
+      host.innerHTML = items.slice(0, 6).map((b) =>
+        `<div class="border border-slate-800 rounded px-1.5 py-1">
+          <span class="text-cyan-500">${escapeHtml(b.stamp || '')}</span>
+          <span class="text-slate-600"> · ${escapeHtml(b.label || '')} · ${b.metric_count || 0} metrics</span>
+        </div>`
+      ).join('') || '';
+    }
+  }
+
+  $('btn-assess')?.addEventListener('click', async () => {
+    if (typeof api.baselineAssess !== 'function') {
+      logAdvisory('warn', 'Baseline API missing — restart ARGUS desktop app');
+      return;
+    }
+    const site = $('conn-site')?.value || 'MSCRENO_MSCRENOSHIP';
+    if ($('baseline-status')) $('baseline-status').textContent = 'Running assessment (mock perfect conditions)…';
+    logAdvisory('info', `Assessment started for ${site} — perfect-condition baseline capture`);
+    const res = await api.baselineAssess({ site, label: 'commissioning' });
+    if (!res?.ok) {
+      logAdvisory('warn', res?.error || 'Assessment failed');
+      if ($('baseline-status')) $('baseline-status').textContent = res?.error || 'Failed';
+      return;
+    }
+    const b = res.baseline || {};
+    logAdvisory(
+      'ok',
+      res.message || `Baseline frozen · ${b.metric_count || 0} metrics · ${b.stamp || ''}`
+    );
+    if ($('baseline-status')) {
+      $('baseline-status').textContent =
+        `Frozen ${b.stamp} · ${b.metric_count} metrics · ${(res.watchlist || {}).tag_count || '?'} tags watched`;
+    }
+    setConnected(true);
+    refreshBaselines();
+  });
+
+  $('btn-compare-drift')?.addEventListener('click', async () => {
+    if (typeof api.baselineCompare !== 'function') {
+      logAdvisory('warn', 'Compare API missing — restart ARGUS');
+      return;
+    }
+    const site = $('conn-site')?.value || '';
+    if ($('baseline-status')) $('baseline-status').textContent = 'Comparing vs baseline (demo drift)…';
+    const res = await api.baselineCompare({ site, drift: true });
+    if (!res?.ok) {
+      logAdvisory('warn', res?.error || 'Compare failed — run assessment first');
+      return;
+    }
+    const n = res.anomaly_count || 0;
+    logAdvisory(n ? 'warn' : 'ok', `Vs baseline ${res.baseline_stamp}: ${n} abnormalit(ies)`);
+    (res.anomalies || []).slice(0, 8).forEach((a) => {
+      logAdvisory('warn', `${a.tag}: ${a.message}`);
+    });
+    if ($('baseline-status')) {
+      $('baseline-status').textContent = `Compare done · ${n} anomalies vs ${res.baseline_stamp}`;
+    }
+    // Reflect a hot PE in the sample panel when anomalies mention PE
+    const peHit = (res.anomalies || []).find((a) => (a.domain || '') === 'photoeye');
+    if (peHit) {
+      const peName = String(peHit.tag || '').split('.')[0];
+      state.pes.forEach((p) => {
+        if (p.tag === peName || peHit.tag.includes(p.tag)) p.chatter = Math.max(p.chatter, 0.55);
+      });
+      renderPes();
+    }
+  });
+
   function tickClock() {
     if ($('clock')) $('clock').textContent = new Date().toLocaleString();
   }
@@ -163,9 +246,9 @@
   renderPes();
   renderTrack();
   renderAdvisories();
+  refreshBaselines();
   logAdvisory(
     'info',
-    'ARGUS model: commissioning assessment → baseline → whole-PLC abnormalities. Mock PE/tracking are sample detectors only.'
+    'ARGUS Phase 1: Run assessment under perfect conditions → freeze baseline → Compare finds abnormalities.'
   );
-  logAdvisory('info', 'Next build piece: Assessment mode that freezes a baseline.json for this site.');
 })();

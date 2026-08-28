@@ -2,10 +2,53 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const WORKTREE = path.join(REPO_ROOT, '..');
+const BASELINE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_baseline.py');
+
+function findPython() {
+  for (const cmd of ['py', 'python', 'python3']) {
+    const r = spawnSync(cmd, ['--version'], { encoding: 'utf-8', windowsHide: true });
+    if (r.status === 0 || /Python/.test(r.stdout || r.stderr || '')) return cmd;
+  }
+  return null;
+}
+const PYTHON = findPython();
+
+function runPython(args) {
+  return new Promise((resolve) => {
+    if (!PYTHON) {
+      resolve({ ok: false, error: 'Python not found' });
+      return;
+    }
+    const child = spawn(PYTHON, args, {
+      cwd: REPO_ROOT,
+      windowsHide: true,
+      env: process.env,
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d.toString(); });
+    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    child.on('close', (code) => {
+      try {
+        const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
+        const parsed = JSON.parse(line || '{}');
+        resolve({ ok: !!parsed.ok, success: !!parsed.ok, ...parsed, code, stderr_tail: stderr.slice(-400) });
+      } catch (e) {
+        resolve({
+          ok: false,
+          error: e.message || 'parse failed',
+          stdout_tail: stdout.slice(-500),
+          stderr_tail: stderr.slice(-400),
+          code,
+        });
+      }
+    });
+  });
+}
 
 function configureElectronStorage() {
   const root = path.join(
@@ -100,6 +143,45 @@ ipcMain.handle('open-sister', async (_e, which) => {
     windowsHide: true,
   }).unref();
   return { ok: true, launched: bat };
+});
+
+ipcMain.handle('baseline-assess', async (_e, data) => {
+  if (!fs.existsSync(BASELINE_SCRIPT)) {
+    return { ok: false, error: `Missing ${BASELINE_SCRIPT}` };
+  }
+  const args = [BASELINE_SCRIPT, 'assess-mock'];
+  if (data?.site) args.push('--site', String(data.site));
+  if (data?.label) args.push('--label', String(data.label));
+  return runPython(args);
+});
+
+ipcMain.handle('baseline-list', async (_e, data) => {
+  if (!fs.existsSync(BASELINE_SCRIPT)) {
+    return { ok: false, error: `Missing ${BASELINE_SCRIPT}` };
+  }
+  const args = [BASELINE_SCRIPT, 'list'];
+  if (data?.site) args.push('--site', String(data.site));
+  return runPython(args);
+});
+
+ipcMain.handle('baseline-compare', async (_e, data) => {
+  if (!fs.existsSync(BASELINE_SCRIPT)) {
+    return { ok: false, error: `Missing ${BASELINE_SCRIPT}` };
+  }
+  const args = [BASELINE_SCRIPT, 'compare'];
+  if (data?.site) args.push('--site', String(data.site));
+  if (data?.baseline) args.push('--baseline', String(data.baseline));
+  if (data?.drift) args.push('--drift');
+  return runPython(args);
+});
+
+ipcMain.handle('baseline-watchlist', async (_e, data) => {
+  if (!fs.existsSync(BASELINE_SCRIPT)) {
+    return { ok: false, error: `Missing ${BASELINE_SCRIPT}` };
+  }
+  const args = [BASELINE_SCRIPT, 'watchlist'];
+  if (data?.site) args.push('--site', String(data.site));
+  return runPython(args);
 });
 
 app.whenReady().then(createWindow);

@@ -1,0 +1,19 @@
+{
+  "name": "perfect_conditions_v1",
+  "version": 1,
+  "duration_sec": 60,
+  "sample_hz": 5,
+  "description": "Initial commissioning assessment under known-good / perfect conditions. Freezes the site baseline.",
+  "checklist": [
+    "Mechanical clearances verified; no unusual vibration",
+    "Line clear of product OR controlled known flow only",
+    "All E-stop zones healthy and reset",
+    "No forced PE bits / no PE overrides active",
+    "Merges in designed hold mode (runhold or stop_next)",
+    "Tracking / divert enabled as designed (if equipped)",
+    "RIO / Ethernet adapters show healthy CommDiag",
+    "Operator confirms conditions are 'as commissioned'"
+  ],
+  "domains": ["photoeye", "conveyor", "merge", "area", "tracking", "comm"],
+  "note": "Phase 1 uses mock perfect streams. Phase 2+ replaces with live/replay capture."
+}
