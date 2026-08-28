@@ -1,0 +1,142 @@
+# ARGUS architecture
+
+## Why ARGUS
+
+Site Forge emits sealed-AOI call sites (Fast_Conv, Slow_Jam, PE_Logic, Merge, IO_MAP, …).  
+ARGUS does **not** only watch photoeyes — it supervises the **whole running PLC program** (areas, PE, jam/flt, merges, tracking, comms, IO health) against a site-specific baseline.
+
+### Commissioning → baseline → anomalies (core model)
+
+```
+1. INITIAL COMMISSIONING (perfect / known-good conditions)
+        │
+        ▼
+   Assessment test run  ──►  capture tag streams + program health metrics
+        │
+        ▼
+   BASELINE profile for this site/PLC  (frozen, versioned)
+        │
+        ▼
+2. PRODUCTION / DAILY RUN
+        │
+        ▼
+   Live (or replay) observation  ──►  compare to baseline
+        │
+        ▼
+   ABNORMALITIES  (drift, chatter, near-miss jams, comm loss spikes, …)
+        │
+        ▼
+   Advisories (engineer gated)  ·  optional later: gated adjust
+```
+
+That matches how you commission a line: establish “what good looks like” once, then hunt deviations — not re-guess thresholds every day.
+
+Examples of what “whole program” includes (not PE-only):
+
+| Domain | Baseline signals | Abnormality examples |
+|--------|------------------|----------------------|
+| Photoeyes | Clear duty, transition rate, jam/full pairing | Chatter, stuck Clear/Blocked, role mismatch |
+| Conveyors | Run/flt/jam cadence per P### | New Slow_Flt storms, jam near-misses |
+| Merges | Hold/release timing, lane PE pattern | Hold stuck, lane starve vs gold |
+| Tracking / divert | Lag, divert score, encoder health | Drift after mechanical change |
+| Comm / RIO | AOI_CommDiag / CIP timeouts | New adapter flaps vs baseline |
+| IO_MAP path | Unexpected force / map faults | Bank bit noise after board swap |
+
+## Mental model
+
+```
+Live PLC (whole program tags)  or  Assessment replay
+        │
+        ▼
+┌───────────────────┐
+│  Tag bridge       │  Areas · PE · Conv · Merge · Track · Comm · IO
+└─────────┬─────────┘
+          │
+     ┌────┴────┐
+     ▼         ▼
+┌─────────┐ ┌──────────────────┐
+│ Assess  │ │ Live observe     │
+│ (base-  │ │ vs frozen        │
+│  line)  │ │ baseline         │
+└────┬────┘ └────────┬─────────┘
+     │               │
+     ▼               ▼
+ baseline.json    features + residuals
+     │               │
+     └──────┬────────┘
+            ▼
+┌───────────────────┐
+│ Anomaly engine    │  Deterministic scores vs baseline bands
+└─────────┬─────────┘
+     ┌────┴────┐
+     ▼         ▼
+┌─────────┐ ┌──────────────┐
+│ Rules   │ │ SpaceXAI     │  Explain + cite PRISM / twin
+│         │ │ (advisory)   │  Never silent write to PLC in v1
+└────┬────┘ └──────┬───────┘
+     │             │
+     └──────┬──────┘
+            ▼
+     Advisories / journal / optional gated write
+            ▼
+        Engineer decides
+```
+
+## Same rule as Site Twin
+
+| Layer | Writes PLC? |
+|-------|-------------|
+| Deterministic detectors | No (v1) — alerts only |
+| SpaceXAI | **Never** direct — proposals only |
+| Engineer Approve | Optional future write-back (HMI / MSG / online edit policy TBD) |
+
+## Phased build
+
+### Phase 0 — Scaffold (now)
+- Electron dashboard, desktop icon, README
+- Mock panels (PE + tracking as *examples* of wider program watch)
+- Architecture locked to **assessment baseline → anomaly**
+
+### Phase 1 — Assessment + baseline (first real piece)
+- Define assessment recipe (perfect-condition run checklist)
+- Capture whole-program tag set from Site Forge workbook / L5X
+- Save versioned `workspace/baselines/<site>/<stamp>/baseline.json`
+- Replay assessment CSV offline; prove “this is good”
+
+### Phase 2 — Anomaly vs baseline
+- Live or shift replay compared to frozen baseline bands
+- Residuals: PE, conv jam/flt, merge holds, tracking, comm
+- Session journal under `exports/`
+
+### Phase 3 — Live read bridge
+- Tag list from Site Forge workbook / IO_MAP / twin
+- Poll via Factory I/O, OPC UA, or Logix read-only
+
+### Phase 4 — Advisories + PRISM / SpaceXAI
+- Cite similar issues from PRISM corpus + site twin
+- SpaceXAI explains deviation vs *this site’s* baseline (not generic advice)
+
+### Phase 5 — Gated adjust (optional)
+- Propose tracking trim / jam timer nudge / PE maintenance
+- Human Approve → write path (strict audit log)
+
+## Interfaces to sister apps
+
+| From | ARGUS uses |
+|------|------------|
+| Site Forge | `autogen_workbook.json`, last L5X tag list, Transport graph |
+| PRISM | `twin/gaps.json`, search for PE / tracking patterns |
+| SpaceXAI | `XAI_API_KEY` — same provider as Site Twin propose |
+
+## Tag classes to watch first
+
+1. `*.I.PE_Clear` / jam / full eyes on Transport areas  
+2. `*_Conv.PI.*` tracking / stop-next  
+3. Divert / sorter track (when Sorter pack present)  
+4. Merge hold BOOLs (`*_RunHold`)
+
+## Non-goals (v0–v1)
+
+- Replacing Studio online edits as primary workflow  
+- Auto-tuning sealed AOI internals  
+- Unsupervised writes to production PLC

@@ -1,0 +1,26 @@
+# Dependencies (Electron binary is ~178MB — never commit)
+node_modules/
+desktop/node_modules/
+
+# Electron / OS
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+
+# Local runtime / baselines (keep folder via .gitkeep)
+exports/**
+!exports/.gitkeep
+workspace/baselines/**
+!workspace/baselines/.gitkeep
+workspace/*.json
+!workspace/.gitkeep
+
+# Editor
+.vscode/
+*.code-workspace
+
+# Env / secrets
+.env
+.env.*
+*.pem

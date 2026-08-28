@@ -1,0 +1,12 @@
+{
+  "name": "argus-dashboard",
+  "version": "0.1.0",
+  "description": "ARGUS — Live PLC AI Supervisor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^32.3.3"
+  }
+}
