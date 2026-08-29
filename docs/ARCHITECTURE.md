@@ -36,11 +36,28 @@ Examples of what “whole program” includes (not PE-only):
 | Domain | Baseline signals | Abnormality examples |
 |--------|------------------|----------------------|
 | Photoeyes | Clear duty, transition rate, jam/full pairing | Chatter, stuck Clear/Blocked, role mismatch |
+| Jam PEs | Trip rate vs throughput | Rising jam frequency at same volume |
 | Conveyors | Run/flt/jam cadence per P### | New Slow_Flt storms, jam near-misses |
-| Merges | Hold/release timing, lane PE pattern | Hold stuck, lane starve vs gold |
-| Tracking / divert | Lag, divert score, encoder health | Drift after mechanical change |
+| Tracking / zones | Slot occupancy, zone transit times | Drift after mechanical change |
+| Sorter / divert | Divert score, induct-to-divert time | Mis-sorts, late shoes / popups |
+| Scanners | Read rate, no-reads, code quality | Rising no-reads, bad codes |
+| Power supplies | OK / fault / voltage if available | PWS brownouts / faults |
+| VFDs | Amp, heat, speed feedback | Rising amp/heat → belt / bearing fail |
+| Merges / sawtooth | Hold/release, reservation health | Hold stuck, lane starve |
 | Comm / RIO | AOI_CommDiag / CIP timeouts | New adapter flaps vs baseline |
-| IO_MAP path | Unexpected force / map faults | Bank bit noise after board swap |
+
+### Package-path baseline (sorter example)
+
+A practical commissioning recipe: run **~15 packages** end-to-end through the sorter under perfect conditions. Capture transit times, PE events, divert outcomes, scanner reads, and VFD load. That freeze becomes the site baseline. Later shifts only look for **strange or emerging** behavior vs that run — not absolute “textbook” thresholds.
+
+### Bridge vs SQL (speed)
+
+| Path | Speed | Role |
+|------|-------|------|
+| **Live bridge** (FIO / OPC UA / CIP read) | Scan / sub-second | Real-time residuals vs baseline |
+| **SQL / historian** | Minutes–hours | Store samples for later compare, trends, reports |
+
+SQL alone is too slow for chatter / jam onset. Use the bridge for now; archive to SQL after the fact for long-window analysis (“compare this afternoon to this morning’s baseline”).
 
 ## Mental model
 
