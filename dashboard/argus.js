@@ -8,18 +8,14 @@
     bridge: 'mock',
     lastAnomalies: [],
     lastBaselineStamp: '',
+    lastCompareCount: 0,
     tick: 0,
-    pes: [
-      { tag: 'PE55_P', area: 'MERGE5', role: 'exit+jam', chatter: 0.12, clear: true },
-      { tag: 'PE66_P', area: 'MERGE5', role: 'exit', chatter: 0.08, clear: true },
-      { tag: 'EZPE56_F', area: 'MERGE5', role: 'full', chatter: 0.41, clear: false },
-      { tag: 'PE87_P', area: 'MERGE5', role: 'exit', chatter: 0.05, clear: true },
-      { tag: 'PE708_F', area: 'MERGE5', role: 'full', chatter: 0.62, clear: false },
-    ],
+    // Empty until a real compare — old hardcoded PEs looked like "activity" but meant nothing
+    pes: [],
     track: {
-      lagMs: 12,
-      divertScore: 0.94,
-      nearMissJams: 1,
+      lagMs: 0,
+      divertScore: 1,
+      nearMissJams: 0,
       encOk: true,
     },
     advisories: [],
@@ -35,27 +31,37 @@
   function renderPes() {
     const host = $('pe-list');
     if (!host) return;
+    if (!state.pes.length) {
+      host.innerHTML = `<div class="rounded-lg border border-zinc-800 px-3 py-4 text-[11px] text-zinc-500 leading-relaxed">
+        No live residuals yet.<br><br>
+        <span class="text-zinc-400">1)</span> Capture assessment · freeze baseline<br>
+        <span class="text-zinc-400">2)</span> Click <span class="text-orange-300">Demo drift compare</span> to see abnormalities<br>
+        <span class="text-zinc-400">3)</span> Then <span class="text-sky-300">Explain anomalies</span>
+      </div>`;
+      if ($('chatter-summary')) $('chatter-summary').textContent = 'waiting';
+      return;
+    }
     host.innerHTML = state.pes
       .map((p) => {
         const pct = Math.round(Math.min(1, p.chatter) * 100);
-        const hot = p.chatter >= 0.35;
-        return `<div class="rounded-lg border ${hot ? 'border-amber-800/60 bg-amber-950/20' : 'border-slate-800'} px-2.5 py-2">
+        const hot = p.chatter >= 0.35 || p.status === 'anomaly';
+        return `<div class="rounded-lg border ${hot ? 'border-orange-700/60 bg-orange-950/25' : 'border-emerald-800/50 bg-emerald-950/20'} px-2.5 py-2">
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="mono ${hot ? 'text-amber-300' : 'text-cyan-300'}">${escapeHtml(p.tag)}</span>
-            <span class="text-slate-600">${escapeHtml(p.area)}</span>
-            <span class="ml-auto text-[9px] text-slate-500">${escapeHtml(p.role)}</span>
-            <span class="mono text-[10px] ${p.clear ? 'text-emerald-400' : 'text-rose-400'}">${p.clear ? 'CLEAR' : 'BLOCK'}</span>
+            <span class="mono ${hot ? 'text-orange-300' : 'text-emerald-300'}">${escapeHtml(p.tag)}</span>
+            <span class="text-zinc-600">${escapeHtml(p.domain || p.area || '')}</span>
+            <span class="ml-auto text-[9px] ${hot ? 'text-orange-400' : 'text-emerald-400'}">${hot ? 'ANOMALY' : 'OK'}</span>
           </div>
+          <div class="mt-1 text-[9px] text-zinc-500 truncate" title="${escapeHtml(p.detail || '')}">${escapeHtml(p.detail || p.role || '')}</div>
           <div class="mt-1.5 flex items-center gap-2">
             <div class="chatter-bar flex-1"><span style="width:${pct}%"></span></div>
-            <span class="mono text-[10px] text-slate-500 w-10 text-right">${pct}%</span>
+            <span class="mono text-[10px] text-zinc-500 w-10 text-right">${pct}%</span>
           </div>
         </div>`;
       })
       .join('');
-    const hotN = state.pes.filter((p) => p.chatter >= 0.35).length;
+    const hotN = state.pes.filter((p) => p.chatter >= 0.35 || p.status === 'anomaly').length;
     if ($('chatter-summary')) {
-      $('chatter-summary').textContent = hotN ? `${hotN} eye(s) chattering` : 'stable';
+      $('chatter-summary').textContent = hotN ? `${hotN} abnormal` : `${state.pes.length} OK vs baseline`;
     }
   }
 
@@ -64,16 +70,16 @@
     if (!host) return;
     const t = state.track;
     const cells = [
-      ['Lag', `${t.lagMs} ms`, t.lagMs > 40 ? 'text-amber-300' : 'text-emerald-300'],
-      ['Divert score', t.divertScore.toFixed(2), t.divertScore < 0.85 ? 'text-amber-300' : 'text-emerald-300'],
-      ['Near-miss jam', String(t.nearMissJams), t.nearMissJams > 0 ? 'text-amber-300' : 'text-slate-300'],
+      ['Lag', `${t.lagMs} ms`, t.lagMs > 40 ? 'text-orange-300' : 'text-emerald-300'],
+      ['Divert score', t.divertScore.toFixed(2), t.divertScore < 0.85 ? 'text-orange-300' : 'text-emerald-300'],
+      ['Near-miss jam', String(t.nearMissJams), t.nearMissJams > 0 ? 'text-orange-300' : 'text-zinc-300'],
       ['Encoder', t.encOk ? 'OK' : 'FAULT', t.encOk ? 'text-emerald-300' : 'text-rose-400'],
     ];
     host.innerHTML = cells
       .map(
         ([k, v, cls]) => `
-      <div class="bg-[#070b12] border border-slate-800 rounded-lg px-2 py-2">
-        <div class="text-[9px] text-slate-500">${k}</div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2">
+        <div class="text-[9px] text-zinc-500">${k}</div>
         <div class="text-sm font-semibold mono ${cls}">${v}</div>
       </div>`
       )
@@ -84,17 +90,17 @@
     const host = $('advisory-log');
     if (!host) return;
     if (!state.advisories.length) {
-      host.innerHTML = `<div class="text-slate-600">No advisories yet — Connect or Sim tick.</div>`;
+      host.innerHTML = `<div class="text-zinc-600">No advisories yet — Connect or Demo drift.</div>`;
       return;
     }
     host.innerHTML = state.advisories
       .map((a) => {
         const color =
-          a.level === 'warn' ? 'text-amber-400' : a.level === 'ok' ? 'text-emerald-400' : 'text-cyan-400';
-        return `<div class="border border-slate-800/80 rounded-lg px-2 py-1.5">
-          <span class="mono text-slate-600">${escapeHtml(a.ts)}</span>
+          a.level === 'warn' ? 'text-orange-400' : a.level === 'ok' ? 'text-emerald-400' : 'text-sky-400';
+        return `<div class="border border-zinc-800/80 rounded-lg px-2 py-1.5">
+          <span class="mono text-zinc-600">${escapeHtml(a.ts)}</span>
           <span class="${color} ml-1">${escapeHtml(a.level)}</span>
-          <div class="text-slate-400">${escapeHtml(a.msg)}</div>
+          <div class="text-zinc-400">${escapeHtml(a.msg)}</div>
         </div>`;
       })
       .join('');
@@ -206,31 +212,97 @@
     }
     if (host) {
       host.innerHTML = items.slice(0, 6).map((b) =>
-        `<div class="border border-slate-800 rounded px-1.5 py-1">
-          <span class="text-cyan-500">${escapeHtml(b.stamp || '')}</span>
-          <span class="text-slate-600"> · ${escapeHtml(b.label || '')} · ${b.metric_count || 0} metrics</span>
+        `<div class="border border-zinc-800 rounded px-1.5 py-1">
+          <span class="text-orange-400">${escapeHtml(b.stamp || '')}</span>
+          <span class="text-zinc-600"> · ${escapeHtml(b.label || '')} · ${b.metric_count || 0} metrics</span>
         </div>`
       ).join('') || '';
     }
   }
 
+  function setExplainReady(ready, count = 0) {
+    const btn = $('btn-explain');
+    if (!btn) return;
+    btn.disabled = !ready;
+    btn.classList.toggle('opacity-40', !ready);
+    btn.classList.toggle('ring-2', !!ready);
+    btn.classList.toggle('ring-sky-400', !!ready);
+    btn.classList.toggle('bg-sky-950/50', !!ready);
+    btn.classList.toggle('border-sky-500', !!ready);
+    btn.innerHTML = ready
+      ? `<i class="fa-solid fa-brain mr-1"></i>Explain ${count} anomal${count === 1 ? 'y' : 'ies'} (SpaceXAI) — click now`
+      : `<i class="fa-solid fa-brain mr-1"></i>Explain anomalies (SpaceXAI)`;
+  }
+
   function applyAnomalyResults(res, title) {
     const n = res.anomaly_count || 0;
+    const comps = res.comparisons || [];
     state.lastAnomalies = res.anomalies || [];
     state.lastBaselineStamp = res.baseline_stamp || state.lastBaselineStamp;
-    if ($('btn-explain')) $('btn-explain').disabled = !state.lastAnomalies.length;
-    logAdvisory(n ? 'warn' : 'ok', `${title}: ${n} abnormalit(ies) vs ${res.baseline_stamp || 'baseline'}`);
-    state.lastAnomalies.slice(0, 8).forEach((a) => logAdvisory('warn', `${a.tag}: ${a.message}`));
-    if ($('baseline-status')) {
-      $('baseline-status').textContent = `${title} · ${n} anomalies vs ${res.baseline_stamp || '—'}`;
-    }
-    const peHit = state.lastAnomalies.find((a) => (a.domain || '') === 'photoeye');
-    if (peHit) {
-      const peName = String(peHit.tag || '').split('.')[0];
-      state.pes.forEach((p) => {
-        if (p.tag === peName || String(peHit.tag).includes(p.tag)) p.chatter = Math.max(p.chatter, 0.55);
+    state.lastCompareCount = comps.length || n;
+    setExplainReady(state.lastAnomalies.length > 0, state.lastAnomalies.length);
+
+    // Drive the center panel from real compare results (not fake sample PEs)
+    const anomalyTags = new Set(state.lastAnomalies.map((a) => a.tag));
+    if (comps.length) {
+      state.pes = comps.slice(0, 40).map((c) => {
+        const hot = c.status === 'anomaly' || anomalyTags.has(c.tag);
+        const chatter = c.domain === 'photoeye'
+          ? Number(c.chatter_index || (hot ? 0.55 : 0.05))
+          : (hot ? 0.6 : 0.08);
+        return {
+          tag: c.tag,
+          domain: c.domain || '',
+          area: c.domain || '',
+          role: c.detail || '',
+          detail: c.detail || (hot ? 'Outside baseline band' : 'Within baseline'),
+          status: hot ? 'anomaly' : 'ok',
+          chatter,
+          clear: !hot,
+        };
       });
-      renderPes();
+    } else if (state.lastAnomalies.length) {
+      state.pes = state.lastAnomalies.slice(0, 40).map((a) => ({
+        tag: a.tag,
+        domain: a.domain || '',
+        area: a.domain || '',
+        detail: a.message || '',
+        status: 'anomaly',
+        chatter: 0.6,
+        clear: false,
+      }));
+    }
+
+    const hotN = state.pes.filter((p) => p.status === 'anomaly').length;
+    state.track = {
+      lagMs: hotN ? 48 : 8,
+      divertScore: hotN ? 0.78 : 0.98,
+      nearMissJams: hotN,
+      encOk: true,
+    };
+    renderPes();
+    renderTrack();
+
+    if (n === 0) {
+      logAdvisory(
+        'ok',
+        `${title}: HEALTHY — ${comps.length || 'all'} metric(s) within baseline ${res.baseline_stamp || ''}`
+      );
+      logAdvisory(
+        'info',
+        'That is expected on Mock after a perfect assessment. Next: click “Demo drift compare” to simulate problems, then Explain.'
+      );
+      if ($('baseline-status')) {
+        $('baseline-status').textContent =
+          `Healthy · 0 anomalies · ${comps.length || '?'} metrics checked · next: Demo drift compare`;
+      }
+    } else {
+      logAdvisory('warn', `${title}: ${n} abnormalit(ies) vs baseline ${res.baseline_stamp || ''}`);
+      state.lastAnomalies.slice(0, 8).forEach((a) => logAdvisory('warn', `${a.tag}: ${a.message}`));
+      logAdvisory('info', 'Click “Explain anomalies” for coach suggestions (no PLC writes).');
+      if ($('baseline-status')) {
+        $('baseline-status').textContent = `${title} · ${n} anomalies · Explain is ready`;
+      }
     }
   }
 
@@ -262,10 +334,18 @@
     }
     const b = res.baseline || {};
     state.lastBaselineStamp = b.stamp || '';
+    state.lastAnomalies = [];
+    state.pes = [];
+    renderPes();
+    setExplainReady(false);
     logAdvisory('ok', res.message || `Baseline frozen · ${b.metric_count || 0} metrics`);
+    logAdvisory(
+      'info',
+      'Baseline saved. Observe should report HEALTHY (0 anomalies). Then use Demo drift compare to see ARGUS react.'
+    );
     if ($('baseline-status')) {
       $('baseline-status').textContent =
-        `Frozen ${b.stamp} · ${b.metric_count} metrics · bridge ${opts.bridge}`;
+        `Frozen ${b.stamp} · ${b.metric_count} metrics · next: Observe (expect 0) or Demo drift`;
     }
     setConnected(true, res.bridge?.message);
     refreshBaselines();
@@ -295,12 +375,20 @@
     }
     const site = $('conn-site')?.value || '';
     if ($('baseline-status')) $('baseline-status').textContent = 'Comparing vs baseline (demo drift)…';
+    logAdvisory('info', 'Demo drift running (should finish in ~1 second)…');
     const res = await api.baselineCompare({ site, drift: true });
     if (!res?.ok) {
       logAdvisory('warn', res?.error || 'Compare failed — run assessment first');
+      setExplainReady(false);
       return;
     }
     applyAnomalyResults(res, 'Drift demo');
+    if (state.lastAnomalies.length) {
+      logAdvisory(
+        'ok',
+        `Explain button is READY (${state.lastAnomalies.length}). Click it — SpaceXAI takes ~15–25 seconds, then advisories appear.`
+      );
+    }
   });
 
   $('btn-explain')?.addEventListener('click', async () => {
@@ -309,27 +397,60 @@
       return;
     }
     if (!state.lastAnomalies.length) {
-      logAdvisory('warn', 'No anomalies yet — Observe or Drift demo first');
+      logAdvisory('warn', 'No anomalies yet — run Demo drift compare first (Observe alone is often healthy)');
       return;
     }
-    logAdvisory('info', 'Asking SpaceXAI to explain anomalies (coach only — no PLC writes)…');
-    const res = await api.adviseExplain({
-      anomalies: state.lastAnomalies,
-      site: $('conn-site')?.value || '',
-      baselineStamp: state.lastBaselineStamp,
-    });
-    if (!res?.ok) {
-      logAdvisory('warn', res?.error || 'Explain failed');
-      return;
+    const btn = $('btn-explain');
+    const n = state.lastAnomalies.length;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>Calling SpaceXAI (~20s) for ${n}…`;
     }
-    logAdvisory('ok', `Advisories via ${res.mode || '?'}${res.note ? ` — ${res.note}` : ''}`);
-    (res.advisories || []).forEach((a) => {
-      const checks = (a.checks || []).slice(0, 3).join('; ');
+    if ($('baseline-status')) {
+      $('baseline-status').textContent = `SpaceXAI explaining ${n} anomalies — wait ~15–25 seconds…`;
+    }
+    logAdvisory(
+      'info',
+      `Calling SpaceXAI for ${n} anomal${n === 1 ? 'y' : 'ies'} — usually 15–25 seconds (not minutes). Advisories will appear below.`
+    );
+    try {
+      const res = await api.adviseExplain({
+        anomalies: state.lastAnomalies,
+        site: $('conn-site')?.value || '',
+        baselineStamp: state.lastBaselineStamp,
+      });
+      if (!res?.ok) {
+        logAdvisory('warn', res?.error || 'Explain failed');
+        return;
+      }
+      const advisories = res.advisories || [];
+      if (!advisories.length) {
+        logAdvisory(
+          'warn',
+          res.message ||
+            `Explain returned mode=${res.mode || '?'} with 0 advisories — check advise script / XAI_API_KEY`
+        );
+        return;
+      }
       logAdvisory(
-        a.severity === 'warn' ? 'warn' : 'info',
-        `${a.tag || ''}: ${a.summary || ''}${checks ? ` · checks: ${checks}` : ''}`
+        'ok',
+        `${advisories.length} advisor${advisories.length === 1 ? 'y' : 'ies'} via ${res.mode || '?'}${res.note ? ` — ${res.note}` : ''}`
       );
-    });
+      advisories.forEach((a) => {
+        const checks = (a.checks || []).slice(0, 3).join('; ');
+        logAdvisory(
+          a.severity === 'warn' ? 'warn' : 'info',
+          `${a.tag || ''}: ${a.summary || ''}${checks ? ` · checks: ${checks}` : ''}`
+        );
+      });
+      if ($('baseline-status')) {
+        $('baseline-status').textContent = `Explain done · ${advisories.length} advisories via ${res.mode || '?'}`;
+      }
+    } catch (err) {
+      logAdvisory('warn', `Explain crashed: ${err?.message || err}`);
+    } finally {
+      setExplainReady(state.lastAnomalies.length > 0, state.lastAnomalies.length);
+    }
   });
 
   function tickClock() {
@@ -343,6 +464,38 @@
   refreshBaselines();
   logAdvisory(
     'info',
-    'ARGUS Phase 1: Run assessment under perfect conditions → freeze baseline → Compare finds abnormalities.'
+    'Start here: Capture assessment → Observe (expect HEALTHY / 0) → Demo drift compare (see problems) → Explain.'
   );
+  renderPes();
+
+  (async () => {
+    const el = $('spacexai-status');
+    try {
+      const paths = typeof api.getAiStatus === 'function'
+        ? await api.getAiStatus()
+        : (typeof api.getPaths === 'function' ? await api.getPaths() : null);
+      if (!paths) {
+        if (el) el.textContent = 'SpaceXAI: status unknown — relaunch ARGUS';
+        return;
+      }
+      if (paths.hasXaiKey) {
+        if (el) {
+          el.textContent = `SpaceXAI: key loaded · model ${paths.xaiModel || 'grok-4.5'}`;
+          el.className = 'text-[9px] mono text-emerald-400/90 leading-relaxed';
+        }
+        logAdvisory('ok', `SpaceXAI key loaded (${paths.xaiModel || 'grok-4.5'}) — Explain will use AI wording`);
+      } else {
+        if (el) {
+          el.textContent = 'SpaceXAI: no key — put XAI_API_KEY in ARGUS\\.env then relaunch (Explain still works with heuristics)';
+          el.className = 'text-[9px] mono text-orange-400/90 leading-relaxed';
+        }
+        logAdvisory(
+          'warn',
+          `No XAI_API_KEY yet. Run: C:\\dev\\worktree\\ARGUS\\desktop\\Set-XaiKey.ps1  (or edit ${paths.envPath || 'ARGUS\\.env'}) then restart ARGUS.`
+        );
+      }
+    } catch (_) {
+      if (el) el.textContent = 'SpaceXAI: could not read status';
+    }
+  })();
 })();

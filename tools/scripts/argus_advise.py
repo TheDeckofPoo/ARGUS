@@ -36,7 +36,14 @@ def _xai_key() -> str:
     return (os.environ.get("XAI_API_KEY") or "").strip()
 
 
+def _prism_enabled() -> bool:
+    # Off by default — PRISM search can hang Explain for minutes with no UI feedback.
+    return (os.environ.get("ARGUS_PRISM_CITES") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _prism_search(query: str, limit: int = 4) -> list[dict]:
+    if not _prism_enabled():
+        return []
     entry = PRISM_ROOT / "Rockwell-Vector-Database.py"
     if not entry.is_file():
         return []
@@ -48,7 +55,7 @@ def _prism_search(query: str, limit: int = 4) -> list[dict]:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=90,
+            timeout=12,
         )
         out = (r.stdout or "").strip()
         start = out.find("[")
@@ -91,7 +98,7 @@ def _call_spacexai(system: str, user: str) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=90) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
         text = raw["choices"][0]["message"]["content"]
         return {"ok": True, "text": text, "model": XAI_MODEL}
@@ -118,7 +125,13 @@ def _extract_json(text: str):
     return None
 
 
-def explain(anomalies: list[dict], *, site: str = "", baseline_stamp: str = "") -> dict:
+def explain(
+    anomalies: list[dict],
+    *,
+    site: str = "",
+    baseline_stamp: str = "",
+    use_prism: bool | None = None,
+) -> dict:
     if not anomalies:
         return {
             "ok": True,
@@ -127,27 +140,30 @@ def explain(anomalies: list[dict], *, site: str = "", baseline_stamp: str = "") 
             "message": "No anomalies to explain",
         }
 
-    # PRISM cites per anomaly (top few)
+    # PRISM cites are opt-in (ARGUS_PRISM_CITES=1 or --prism). Default off so Explain is fast.
     cites = []
-    for a in anomalies[:5]:
-        q = " ".join(
-            str(x)
-            for x in (
-                a.get("domain"),
-                a.get("tag"),
-                a.get("message"),
-                "Fortna photoeye jam conveyor tracking",
+    if use_prism if use_prism is not None else _prism_enabled():
+        for a in anomalies[:3]:
+            q = " ".join(
+                str(x)
+                for x in (
+                    a.get("domain"),
+                    a.get("tag"),
+                    a.get("message"),
+                    "Fortna photoeye jam conveyor tracking",
+                )
+                if x
             )
-            if x
-        )
-        cites.append({"anomaly_tag": a.get("tag"), "hits": _prism_search(q, limit=3)})
+            cites.append({"anomaly_tag": a.get("tag"), "hits": _prism_search(q, limit=3)})
 
     system = (
         "You are ARGUS, a Fortna PLC runtime coach. "
         "Anomalies were detected by comparing live metrics to a frozen commissioning baseline. "
-        "Explain likely mechanical/electrical/controls causes and recommend checks. "
-        "Do NOT invent PLC tag writes. Do NOT claim you changed the controller. "
-        "Return JSON: {\"advisories\":[{\"tag\",\"severity\",\"summary\",\"checks\":[...],\"cite\"}]}."
+        "Explain likely mechanical/electrical/controls causes and recommend checks an engineer can do. "
+        "Suggest candidate tag/parameter NAMES to inspect when relevant, but NEVER invent numeric writes "
+        "or claim you changed the controller. Human gate only. "
+        "Return JSON: {\"advisories\":[{\"tag\",\"severity\",\"summary\",\"checks\":[...],"
+        "\"inspect_tags\":[...],\"cite\"}]}."
     )
     user = json.dumps(
         {
@@ -222,15 +238,44 @@ def main() -> int:
     ap.add_argument("--anomalies", default="", help="Inline JSON array")
     ap.add_argument("--site", default="")
     ap.add_argument("--baseline-stamp", default="")
+    ap.add_argument(
+        "--prism",
+        action="store_true",
+        help="Opt-in PRISM cites (slow). Or set ARGUS_PRISM_CITES=1.",
+    )
     args = ap.parse_args()
 
     anomalies = []
     if args.file:
         payload = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
-        anomalies = payload.get("anomalies") or payload if isinstance(payload, list) else []
+        # Electron writes {"anomalies":[...]}; CLI may also pass a bare list.
+        # Precedence bug: `a or b if cond else []` evaluated as `(a or b) if cond else []`
+        # and always returned [] for dict payloads — Explain never saw anomalies.
+        if isinstance(payload, list):
+            anomalies = payload
+        elif isinstance(payload, dict):
+            raw = payload.get("anomalies", [])
+            anomalies = raw if isinstance(raw, list) else []
+        else:
+            anomalies = []
     elif args.anomalies:
-        anomalies = json.loads(args.anomalies)
-    print(json.dumps(explain(anomalies, site=args.site, baseline_stamp=args.baseline_stamp), indent=2))
+        parsed = json.loads(args.anomalies)
+        if isinstance(parsed, list):
+            anomalies = parsed
+        elif isinstance(parsed, dict):
+            raw = parsed.get("anomalies", [])
+            anomalies = raw if isinstance(raw, list) else []
+    print(
+        json.dumps(
+            explain(
+                anomalies,
+                site=args.site,
+                baseline_stamp=args.baseline_stamp,
+                use_prism=True if args.prism else None,
+            ),
+            indent=2,
+        )
+    )
     return 0
 
 

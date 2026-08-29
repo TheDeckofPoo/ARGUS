@@ -7,63 +7,119 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
     :root {
-      --bg: #070b12;
-      --panel: #0c1219;
-      --border: #1e293b;
-      --cyan: #22d3ee;
-      --amber: #fbbf24;
+      --bg: #09090b;
+      --panel: #111114;
+      --panel-2: #18181b;
+      --border: #27272a;
+      --orange: #f97316;
+      --orange-dim: #c2410c;
+      --blue: #38bdf8;
+      --green: #4ade80;
+      --green-dim: #166534;
     }
-    body { background: var(--bg); color: #e2e8f0; font-family: Inter, system-ui, sans-serif; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+    body {
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(249, 115, 22, 0.12), transparent 55%),
+        radial-gradient(900px 400px at 90% 0%, rgba(56, 189, 248, 0.10), transparent 50%),
+        var(--bg);
+      color: #e4e4e7;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    .card {
+      background: linear-gradient(180deg, #141417 0%, var(--panel) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.04);
+    }
     .titlebar {
       -webkit-app-region: drag;
       height: 36px;
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 12px;
-      background: #05080e;
-      border-bottom: 1px solid #1e293b;
+      background: #050506;
+      border-bottom: 1px solid #27272a;
     }
     .titlebar button { -webkit-app-region: no-drag; }
     .status-pill {
       font-size: 10px; padding: 2px 8px; border-radius: 999px;
-      border: 1px solid #334155; color: #94a3b8;
+      border: 1px solid #3f3f46; color: #a1a1aa;
     }
-    .status-pill.live { border-color: #155e75; color: #67e8f9; background: #083344; }
-    .status-pill.mock { border-color: #854d0e; color: #fde68a; background: #422006; }
-    .chatter-bar { height: 6px; border-radius: 3px; background: #1e293b; overflow: hidden; }
-    .chatter-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #f59e0b); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .status-pill.live { border-color: #0369a1; color: #7dd3fc; background: #0c4a6e; }
+    .status-pill.mock { border-color: #c2410c; color: #fdba74; background: #431407; }
+    .chatter-bar { height: 6px; border-radius: 3px; background: #27272a; overflow: hidden; }
+    .chatter-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #f97316, #4ade80); }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .brand-mark {
+      width: 22px; height: 22px; border-radius: 7px;
+      background: linear-gradient(135deg, #f97316, #c2410c);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: white; font-size: 10px; font-weight: 700;
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.35);
+    }
+    .btn-primary-argus {
+      background: linear-gradient(180deg, #ea580c, #c2410c);
+      border: 1px solid #fb923c;
+      color: #fff7ed;
+    }
+    .btn-primary-argus:hover { filter: brightness(1.08); }
+    .btn-blue {
+      border: 1px solid #0369a1;
+      color: #7dd3fc;
+      background: rgba(12, 74, 110, 0.35);
+    }
+    .btn-blue:hover { background: rgba(12, 74, 110, 0.55); }
+    .btn-green {
+      border: 1px solid #166534;
+      color: #86efac;
+      background: rgba(20, 83, 45, 0.35);
+    }
+    .btn-green:hover { background: rgba(20, 83, 45, 0.55); }
+    .input-argus {
+      background: #09090b;
+      border: 1px solid #3f3f46;
+      color: #e4e4e7;
+    }
+    .input-argus:focus {
+      outline: none;
+      border-color: #f97316;
+      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+    }
+    .section-label {
+      color: #a1a1aa;
+      letter-spacing: 0.08em;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden">
   <div class="titlebar">
     <div class="flex items-center gap-2 text-xs">
-      <i class="fa-solid fa-eye text-cyan-400"></i>
-      <span class="font-semibold tracking-wide text-cyan-300">ARGUS</span>
-      <span class="text-slate-600">· Live PLC Supervisor</span>
+      <span class="brand-mark">AG</span>
+      <span class="font-semibold tracking-wide text-orange-400">ARGUS</span>
+      <span class="text-zinc-600">· Live PLC Supervisor</span>
       <span id="mode-pill" class="status-pill mock ml-2">MOCK · offline</span>
     </div>
     <div class="flex gap-1">
-      <button type="button" id="btn-min" class="px-2 py-0.5 text-slate-500 hover:text-slate-300 text-xs" title="Minimize"><i class="fa-solid fa-minus"></i></button>
-      <button type="button" id="btn-max" class="px-2 py-0.5 text-slate-500 hover:text-slate-300 text-xs" title="Maximize"><i class="fa-regular fa-square"></i></button>
-      <button type="button" id="btn-close" class="px-2 py-0.5 text-slate-500 hover:text-red-400 text-xs" title="Close"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" id="btn-min" class="px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-xs" title="Minimize"><i class="fa-solid fa-minus"></i></button>
+      <button type="button" id="btn-max" class="px-2 py-0.5 text-zinc-500 hover:text-zinc-300 text-xs" title="Maximize"><i class="fa-regular fa-square"></i></button>
+      <button type="button" id="btn-close" class="px-2 py-0.5 text-zinc-500 hover:text-red-400 text-xs" title="Close"><i class="fa-solid fa-xmark"></i></button>
     </div>
   </div>
 
-  <header class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center gap-3">
+  <header class="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center gap-3 bg-zinc-950/60">
     <div>
-      <div class="text-lg font-semibold text-cyan-200">All-seeing PLC supervisor</div>
-      <div class="text-[11px] text-slate-500">Assessment baseline → whole-program anomalies · advisories (engineer gated)</div>
+      <div class="text-lg font-semibold text-orange-300">All-seeing PLC supervisor</div>
+      <div class="text-[11px] text-zinc-500">Assessment baseline → whole-program anomalies · advisories (engineer gated)</div>
     </div>
     <div class="ml-auto flex flex-wrap gap-2">
-      <button type="button" id="btn-open-siteforge" class="text-[10px] px-2.5 py-1.5 rounded-lg border border-violet-800/50 text-violet-300 hover:bg-violet-950/40">
-        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Site Forge
+      <button type="button" id="btn-open-siteforge" class="text-[10px] px-2.5 py-1.5 rounded-lg border border-zinc-700 text-zinc-300 hover:border-orange-700/50 hover:text-orange-300">
+        <i class="fa-solid fa-wand-magic-sparkles mr-1 text-orange-400"></i>Site Forge
       </button>
-      <button type="button" id="btn-open-prism" class="text-[10px] px-2.5 py-1.5 rounded-lg border border-emerald-800/50 text-emerald-300 hover:bg-emerald-950/40">
+      <button type="button" id="btn-open-prism" class="text-[10px] px-2.5 py-1.5 rounded-lg btn-green">
         <i class="fa-solid fa-database mr-1"></i>PRISM
       </button>
-      <button type="button" id="btn-sim-tick" class="text-[10px] px-2.5 py-1.5 rounded-lg border border-cyan-800 text-cyan-300 hover:bg-cyan-950/40">
+      <button type="button" id="btn-sim-tick" class="text-[10px] px-2.5 py-1.5 rounded-lg btn-blue">
         <i class="fa-solid fa-play mr-1"></i>Sim tick
       </button>
     </div>
@@ -72,12 +128,12 @@
   <main class="flex-1 min-h-0 grid grid-cols-12 gap-3 p-3">
     <!-- Connection -->
     <section class="col-span-12 lg:col-span-3 card p-3 flex flex-col gap-3 overflow-y-auto">
-      <div class="text-xs uppercase tracking-wider text-slate-500">Connection</div>
-      <label class="block text-[10px] text-slate-500">Site / PLC
-        <input id="conn-site" type="text" value="MSCRENO_MSCRENOSHIP" class="mt-1 w-full bg-[#070b12] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 mono" />
+      <div class="text-xs uppercase tracking-wider section-label">Connection</div>
+      <label class="block text-[10px] text-zinc-500">Site / PLC
+        <input id="conn-site" type="text" value="MSCRENO_MSCRENOSHIP" class="mt-1 w-full input-argus rounded-lg px-2 py-1.5 text-xs mono" />
       </label>
-      <label class="block text-[10px] text-slate-500">Bridge
-        <select id="conn-bridge" class="mt-1 w-full bg-[#070b12] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+      <label class="block text-[10px] text-zinc-500">Bridge
+        <select id="conn-bridge" class="mt-1 w-full input-argus rounded-lg px-2 py-1.5 text-xs">
           <option value="mock">Mock (synthetic)</option>
           <option value="fio">Factory I/O (fio_live_status.json)</option>
           <option value="file">Generic snapshot JSON file</option>
@@ -85,50 +141,60 @@
           <option value="cip" disabled>EtherNet/IP (later)</option>
         </select>
       </label>
-      <label id="fio-path-wrap" class="hidden block text-[10px] text-slate-500">FIO status JSON
-        <input id="conn-status-path" type="text" class="mt-1 w-full bg-[#070b12] border border-slate-700 rounded-lg px-2 py-1 text-[10px] mono text-slate-300"
-          placeholder="…/fio_live_status.json"
-          value="C:\dev\worktree\Rockwell_GitHub\intake-outputs\MGE9_MCP05\exports\emulation\fio_live_status.json" />
+      <label id="fio-path-wrap" class="hidden block text-[10px] text-zinc-500">FIO status JSON
+        <input id="conn-status-path" type="text" class="mt-1 w-full input-argus rounded-lg px-2 py-1 text-[10px] mono"
+          placeholder="Created by FIO Bridge after you run a Factory I/O scene — leave blank until then"
+          value="" />
+        <span class="block mt-1 text-[9px] text-zinc-600 leading-relaxed">
+          Not shipped with ARGUS. After <span class="mono text-zinc-500">Launch-FioBridge.ps1 -System YourSite</span>,
+          the file appears under
+          <span class="mono text-zinc-500">Rockwell_GitHub\intake-outputs\YourSite\exports\emulation\fio_live_status.json</span>.
+        </span>
       </label>
-      <button type="button" id="btn-connect" class="w-full py-2 rounded-xl text-xs font-semibold bg-cyan-900/40 border border-cyan-700 text-cyan-200 hover:bg-cyan-900/60">
+      <button type="button" id="btn-connect" class="w-full py-2 rounded-xl text-xs font-semibold btn-primary-argus">
         <i class="fa-solid fa-plug mr-1"></i>Connect bridge
       </button>
 
-      <div class="border-t border-slate-800 pt-3 space-y-2">
-        <div class="text-xs uppercase tracking-wider text-slate-500">Assessment → baseline</div>
-        <p class="text-[9px] text-slate-600 leading-relaxed">
+      <div class="border-t border-zinc-800 pt-3 space-y-2">
+        <div class="text-xs uppercase tracking-wider section-label">Assessment → baseline</div>
+        <p class="text-[9px] text-zinc-600 leading-relaxed">
           Capture from the connected bridge under perfect conditions → freeze baseline.
           Residuals decide abnormalities; SpaceXAI explains.
         </p>
-        <button type="button" id="btn-assess" class="w-full py-2 rounded-xl text-xs font-semibold bg-amber-950/50 border border-amber-700/60 text-amber-200 hover:bg-amber-950/80">
+        <button type="button" id="btn-assess" class="w-full py-2 rounded-xl text-xs font-semibold btn-primary-argus">
           <i class="fa-solid fa-clipboard-check mr-1"></i>Capture assessment · freeze baseline
         </button>
-        <button type="button" id="btn-observe" class="w-full py-1.5 rounded-lg text-[10px] border border-cyan-800/50 text-cyan-300 hover:bg-cyan-950/40">
+        <button type="button" id="btn-observe" class="w-full py-1.5 rounded-lg text-[10px] btn-blue">
           <i class="fa-solid fa-eye mr-1"></i>Observe vs baseline (one cycle)
         </button>
-        <button type="button" id="btn-compare-drift" class="w-full py-1.5 rounded-lg text-[10px] border border-slate-700 text-slate-300 hover:border-amber-700/50">
-          <i class="fa-solid fa-chart-line mr-1"></i>Demo drift compare (mock)
+        <button type="button" id="btn-compare-drift" class="w-full py-2 rounded-xl text-xs font-semibold border border-orange-600/70 bg-orange-950/40 text-orange-100 hover:bg-orange-900/50">
+          <i class="fa-solid fa-chart-line mr-1"></i>Demo drift compare — see anomalies
         </button>
-        <button type="button" id="btn-explain" class="w-full py-1.5 rounded-lg text-[10px] border border-violet-800/50 text-violet-300 hover:bg-violet-950/40" disabled>
+        <button type="button" id="btn-explain" class="w-full py-1.5 rounded-lg text-[10px] border border-sky-800/60 text-sky-300 hover:bg-sky-950/40 opacity-40" disabled>
           <i class="fa-solid fa-brain mr-1"></i>Explain anomalies (SpaceXAI)
         </button>
-        <div id="baseline-status" class="text-[9px] text-slate-500 mono leading-relaxed">No baseline loaded yet.</div>
-        <div id="baseline-list" class="max-h-28 overflow-y-auto space-y-1 text-[9px] text-slate-500"></div>
+        <div id="spacexai-status" class="text-[9px] mono text-orange-400/90 leading-relaxed">SpaceXAI: checking…</div>
+        <p class="text-[9px] text-zinc-600 leading-relaxed">
+          Mock tip: after a perfect baseline, <strong class="text-zinc-400">Observe = 0 anomalies</strong> is success.
+          Use <strong class="text-orange-300">Demo drift</strong> to pretend something broke.
+        </p>
+        <div id="baseline-status" class="text-[9px] text-zinc-500 mono leading-relaxed">No baseline loaded yet.</div>
+        <div id="baseline-list" class="max-h-28 overflow-y-auto space-y-1 text-[9px] text-zinc-500"></div>
       </div>
 
-      <div class="text-[10px] text-slate-500 border-t border-slate-800 pt-2">
-        <div class="font-medium text-slate-400 mb-1">Suite</div>
-        <div>Build → <span class="text-violet-400">Site Forge</span></div>
+      <div class="text-[10px] text-zinc-500 border-t border-zinc-800 pt-2">
+        <div class="font-medium text-zinc-400 mb-1">Suite</div>
+        <div>Build → <span class="text-orange-400">Site Forge</span></div>
         <div>Memory → <span class="text-emerald-400">PRISM</span></div>
-        <div>Watch → <span class="text-cyan-400">ARGUS</span></div>
+        <div>Watch → <span class="text-sky-400">ARGUS</span></div>
       </div>
     </section>
 
     <!-- PE Chatter -->
     <section class="col-span-12 lg:col-span-5 card p-3 flex flex-col min-h-0">
       <div class="flex items-center justify-between mb-2">
-        <div class="text-xs uppercase tracking-wider text-slate-500">Program watch · PE (sample)</div>
-        <span id="chatter-summary" class="text-[10px] mono text-amber-400/90">—</span>
+        <div class="text-xs uppercase tracking-wider section-label">Program watch · PE (sample)</div>
+        <span id="chatter-summary" class="text-[10px] mono text-orange-400/90">—</span>
       </div>
       <div id="pe-list" class="flex-1 min-h-0 overflow-y-auto space-y-2"></div>
     </section>
@@ -136,20 +202,20 @@
     <!-- Tracking + advisories -->
     <section class="col-span-12 lg:col-span-4 flex flex-col gap-3 min-h-0">
       <div class="card p-3 shrink-0">
-        <div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Tracking health</div>
+        <div class="text-xs uppercase tracking-wider section-label mb-2">Tracking health</div>
         <div id="track-stats" class="grid grid-cols-2 gap-2 text-center"></div>
       </div>
-      <div class="card p-3 flex-1 min-h-0 flex flex-col">
-        <div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Advisories</div>
-        <div id="advisory-log" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] text-slate-400"></div>
-        <p class="text-[9px] text-slate-600 mt-2">v0: mock rules only. SpaceXAI + PRISM cites arrive in Phase 3.</p>
+      <div class="card p-3 flex-1 min-h-0 flex flex-col border-orange-900/20">
+        <div class="text-xs uppercase tracking-wider section-label mb-2">Advisories</div>
+        <div id="advisory-log" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] text-zinc-400"></div>
+        <p class="text-[9px] text-zinc-600 mt-2">Coach only — no PLC writes. Bridge JSON feeds Observe; SpaceXAI explains.</p>
       </div>
     </section>
   </main>
 
-  <footer class="px-4 py-2 border-t border-slate-800 text-[9px] text-slate-600 flex justify-between">
-    <span>ARGUS v0 scaffold · see docs/ARCHITECTURE.md</span>
-    <span id="clock" class="mono"></span>
+  <footer class="px-4 py-2 border-t border-zinc-800 text-[9px] text-zinc-600 flex justify-between bg-zinc-950/80">
+    <span>ARGUS · Rockwell-style watch theme · see docs/GETTING_STARTED_BRIDGE.md</span>
+    <span id="clock" class="mono text-orange-500/70"></span>
   </footer>
 
   <script src="argus.js"></script>

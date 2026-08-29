@@ -25,4 +25,5 @@ workspace/*.json
 # Env / secrets
 .env
 .env.*
+!.env.example
 *.pem

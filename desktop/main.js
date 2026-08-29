@@ -10,6 +10,56 @@ const BASELINE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_baseline
 const BRIDGE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_bridge.py');
 const ADVISE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_advise.py');
 
+/** Load KEY=VALUE from ARGUS/.env (git-ignored). Does not override existing process.env. */
+function loadDotEnv() {
+  const candidates = [
+    path.join(REPO_ROOT, '.env'),
+    path.join(REPO_ROOT, '.env.txt'), // Notepad "Save as text" mistake
+    path.join(__dirname, '.env'),
+    path.join(__dirname, '.env.txt'),
+  ];
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      let buf = fs.readFileSync(file);
+      // Notepad sometimes saves UTF-16 — detect BOM
+      let text;
+      if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+        text = buf.toString('utf16le');
+      } else if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+        text = Buffer.from(buf).swap16().toString('utf16le');
+      } else {
+        text = buf.toString('utf8');
+      }
+      text = text.replace(/^\uFEFF/, '');
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        const eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        const key = line.slice(0, eq).trim().replace(/^\uFEFF/, '');
+        let val = line.slice(eq + 1).trim();
+        if (
+          (val.startsWith('"') && val.endsWith('"')) ||
+          (val.startsWith("'") && val.endsWith("'"))
+        ) {
+          val = val.slice(1, -1);
+        }
+        // Skip blank values so an empty XAI_API_KEY= in .env does not block a later .env.txt value.
+        if (!key) continue;
+        if (!val) continue;
+        const prev = process.env[key];
+        if (prev === undefined || String(prev).trim() === '') process.env[key] = val;
+      }
+    } catch (_) { /* ignore */ }
+  }
+}
+loadDotEnv();
+
+function hasXaiKey() {
+  return !!(process.env.XAI_API_KEY || '').trim();
+}
+
 function findPython() {
   for (const cmd of ['py', 'python', 'python3']) {
     const r = spawnSync(cmd, ['--version'], { encoding: 'utf-8', windowsHide: true });
@@ -19,7 +69,8 @@ function findPython() {
 }
 const PYTHON = findPython();
 
-function runPython(args) {
+function runPython(args, opts = {}) {
+  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 0;
   return new Promise((resolve) => {
     if (!PYTHON) {
       resolve({ ok: false, error: 'Python not found' });
@@ -32,15 +83,33 @@ function runPython(args) {
     });
     let stdout = '';
     let stderr = '';
+    let settled = false;
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      resolve(payload);
+    };
+    let timer = null;
+    if (timeoutMs) {
+      timer = setTimeout(() => {
+        try { child.kill(); } catch (_) { /* ignore */ }
+        finish({
+          ok: false,
+          error: `Timed out after ${Math.round(timeoutMs / 1000)}s — Explain was hanging (often PRISM). Restart ARGUS after latest fix.`,
+          code: -1,
+        });
+      }, timeoutMs);
+    }
     child.stdout.on('data', (d) => { stdout += d.toString(); });
     child.stderr.on('data', (d) => { stderr += d.toString(); });
     child.on('close', (code) => {
+      if (timer) clearTimeout(timer);
       try {
         const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
         const parsed = JSON.parse(line || '{}');
-        resolve({ ok: !!parsed.ok, success: !!parsed.ok, ...parsed, code, stderr_tail: stderr.slice(-400) });
+        finish({ ok: !!parsed.ok, success: !!parsed.ok, ...parsed, code, stderr_tail: stderr.slice(-400) });
       } catch (e) {
-        resolve({
+        finish({
           ok: false,
           error: e.message || 'parse failed',
           stdout_tail: stdout.slice(-500),
@@ -126,6 +195,9 @@ ipcMain.handle('get-paths', async () => ({
   argus: REPO_ROOT,
   siteForge: path.join(WORKTREE, 'FortnaPlus'),
   prism: path.join(WORKTREE, 'PRISM'),
+  envPath: path.join(REPO_ROOT, '.env'),
+  hasXaiKey: hasXaiKey(),
+  xaiModel: (process.env.XAI_MODEL || 'grok-4.5').trim() || 'grok-4.5',
 }));
 
 ipcMain.handle('open-sister', async (_e, which) => {
@@ -227,7 +299,8 @@ ipcMain.handle('advise-explain', async (_e, data) => {
   const args = [ADVISE_SCRIPT, 'explain', '--file', tmp];
   if (data?.site) args.push('--site', String(data.site));
   if (data?.baselineStamp) args.push('--baseline-stamp', String(data.baselineStamp));
-  const result = await runPython(args);
+  // SpaceXAI typically answers in ~15–25s; fail over before a minute.
+  const result = await runPython(args, { timeoutMs: 55000 });
   try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
   return result;
 });

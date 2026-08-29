@@ -14,4 +14,5 @@ contextBridge.exposeInMainWorld('argusAPI', {
   bridgeSnapshot: (data) => ipcRenderer.invoke('bridge-snapshot', data || {}),
   bridgeCaptureFreeze: (data) => ipcRenderer.invoke('bridge-capture-freeze', data || {}),
   adviseExplain: (data) => ipcRenderer.invoke('advise-explain', data || {}),
+  getAiStatus: () => ipcRenderer.invoke('get-paths'),
 });
