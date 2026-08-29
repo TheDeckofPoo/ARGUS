@@ -226,7 +226,7 @@ def main() -> int:
 
     anomalies = []
     if args.file:
-        payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        payload = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
         anomalies = payload.get("anomalies") or payload if isinstance(payload, list) else []
     elif args.anomalies:
         anomalies = json.loads(args.anomalies)

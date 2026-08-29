@@ -1,6 +1,8 @@
 # Dependencies (Electron binary is ~178MB — never commit)
 node_modules/
 desktop/node_modules/
+**/__pycache__/
+*.pyc
 
 # Electron / OS
 .DS_Store
