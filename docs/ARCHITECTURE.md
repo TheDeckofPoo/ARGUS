@@ -105,20 +105,21 @@ Live PLC (whole program tags)  or  Assessment replay
 - UI: **Run assessment · freeze baseline** + drift compare demo
 - Next: replace mock perfect stream with live/replay capture during assessment
 
-### Phase 2 — Anomaly vs baseline
-- Live or shift replay compared to frozen baseline bands
-- Residuals: PE, conv jam/flt, merge holds, tracking, comm
-- Session journal under `exports/`
+### Phase 2a — Bridge + observe + explain (now)
+- `argus_bridge.py`: **mock** | **fio** (`fio_live_status.json` from Rockwell FIO Bridge) | **file**
+- Assessment **captures** from bridge → freeze baseline (not RNG-only)
+- Observe / drift compare → anomaly list
+- `argus_advise.py`: SpaceXAI explains (+ PRISM cites); human gate; **no PLC writes**
+- Decision rule: **baseline residuals decide**; LLM coaches
 
-### Phase 3 — Live read bridge
-- Tag list from Site Forge workbook / IO_MAP / twin
-- Poll via Factory I/O, OPC UA, or Logix read-only
+### Phase 2b — Deeper FIO / Emulate3D
+- Map Site Forge watchlist ↔ `fio_driver_bindings.csv` PlcTag
+- Rolling observe loop (multi-cycle journal under `exports/`)
 
-### Phase 4 — Advisories + PRISM / SpaceXAI
-- Cite similar issues from PRISM corpus + site twin
-- SpaceXAI explains deviation vs *this site’s* baseline (not generic advice)
+### Phase 3 — Live plant read
+- OPC UA / CIP read-only using same watchlist
 
-### Phase 5 — Gated adjust (optional)
+### Phase 4 — Gated adjust (optional)
 - Propose tracking trim / jam timer nudge / PE maintenance
 - Human Approve → write path (strict audit log)
 

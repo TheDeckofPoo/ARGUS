@@ -7,6 +7,8 @@ const { spawn, spawnSync } = require('child_process');
 const REPO_ROOT = path.join(__dirname, '..');
 const WORKTREE = path.join(REPO_ROOT, '..');
 const BASELINE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_baseline.py');
+const BRIDGE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_bridge.py');
+const ADVISE_SCRIPT = path.join(REPO_ROOT, 'tools', 'scripts', 'argus_advise.py');
 
 function findPython() {
   for (const cmd of ['py', 'python', 'python3']) {
@@ -182,6 +184,52 @@ ipcMain.handle('baseline-watchlist', async (_e, data) => {
   const args = [BASELINE_SCRIPT, 'watchlist'];
   if (data?.site) args.push('--site', String(data.site));
   return runPython(args);
+});
+
+ipcMain.handle('bridge-connect', async (_e, data) => {
+  if (!fs.existsSync(BRIDGE_SCRIPT)) return { ok: false, error: `Missing ${BRIDGE_SCRIPT}` };
+  const args = [BRIDGE_SCRIPT, 'connect', '--bridge', String(data?.bridge || 'mock')];
+  if (data?.statusPath) args.push('--status-path', String(data.statusPath));
+  if (data?.mode) args.push('--mode', String(data.mode));
+  return runPython(args);
+});
+
+ipcMain.handle('bridge-snapshot', async (_e, data) => {
+  if (!fs.existsSync(BRIDGE_SCRIPT)) return { ok: false, error: `Missing ${BRIDGE_SCRIPT}` };
+  const args = [BRIDGE_SCRIPT, 'snapshot', '--bridge', String(data?.bridge || 'mock')];
+  if (data?.site) args.push('--site', String(data.site));
+  if (data?.statusPath) args.push('--status-path', String(data.statusPath));
+  if (data?.mode) args.push('--mode', String(data.mode));
+  return runPython(args);
+});
+
+ipcMain.handle('bridge-capture-freeze', async (_e, data) => {
+  if (!fs.existsSync(BRIDGE_SCRIPT)) return { ok: false, error: `Missing ${BRIDGE_SCRIPT}` };
+  const args = [
+    BRIDGE_SCRIPT, 'capture-freeze',
+    '--bridge', String(data?.bridge || 'mock'),
+    '--seconds', String(data?.seconds || 15),
+    '--hz', String(data?.hz || 5),
+  ];
+  if (data?.site) args.push('--site', String(data.site));
+  if (data?.statusPath) args.push('--status-path', String(data.statusPath));
+  if (data?.label) args.push('--label', String(data.label));
+  if (data?.mode) args.push('--mode', String(data.mode));
+  return runPython(args);
+});
+
+ipcMain.handle('advise-explain', async (_e, data) => {
+  if (!fs.existsSync(ADVISE_SCRIPT)) return { ok: false, error: `Missing ${ADVISE_SCRIPT}` };
+  const tmpDir = path.join(REPO_ROOT, 'exports', 'advise');
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const tmp = path.join(tmpDir, `anomalies_${Date.now()}.json`);
+  fs.writeFileSync(tmp, JSON.stringify({ anomalies: data?.anomalies || [] }, null, 2), 'utf8');
+  const args = [ADVISE_SCRIPT, 'explain', '--file', tmp];
+  if (data?.site) args.push('--site', String(data.site));
+  if (data?.baselineStamp) args.push('--baseline-stamp', String(data.baselineStamp));
+  const result = await runPython(args);
+  try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
+  return result;
 });
 
 app.whenReady().then(createWindow);

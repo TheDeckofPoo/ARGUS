@@ -34,13 +34,17 @@ PE chatter and tracking drift are early detectors inside that model, not the who
 - Electron shell + desktop icon
 - Mock PE / tracking sample panels
 
-### Phase 1 — Assessment + baseline (now)
-- **Run assessment · freeze baseline** (perfect-condition mock stream)
-- Watchlist pulled from Site Forge `autogen_workbook.json` when present
-- Baselines: `workspace/baselines/<site>/<stamp>/baseline.json`
-- **Compare vs baseline (inject drift demo)** to prove anomaly detection
+### Phase 1 — Assessment + baseline
+- Freeze `workspace/baselines/<site>/<stamp>/baseline.json`
+- Watchlist from Site Forge workbook
 
-**Not yet:** live Logix/OPC capture during assessment, write-backs, SpaceXAI coach.
+### Phase 2a — Bridge + think loop (now)
+- Bridges: **Mock** · **Factory I/O** (`fio_live_status.json`) · file JSON
+- **Capture assessment · freeze baseline** from connected bridge
+- **Observe** / drift demo → anomalies (deterministic vs baseline)
+- **Explain anomalies (SpaceXAI)** — coach only; set `XAI_API_KEY` for full AI
+
+**Not yet:** OPC/CIP plant reads, unsupervised writes, Emulate3D native bridge.
 
 ## Layout
 

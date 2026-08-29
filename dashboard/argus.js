@@ -5,6 +5,9 @@
 
   const state = {
     connected: false,
+    bridge: 'mock',
+    lastAnomalies: [],
+    lastBaselineStamp: '',
     tick: 0,
     pes: [
       { tag: 'PE55_P', area: 'MERGE5', role: 'exit+jam', chatter: 0.12, clear: true },
@@ -133,21 +136,52 @@
     renderTrack();
   }
 
-  function setConnected(on) {
+  function setConnected(on, label) {
     state.connected = on;
     const pill = $('mode-pill');
+    const bridge = state.bridge || 'mock';
     if (pill) {
-      pill.textContent = on ? 'MOCK · connected' : 'MOCK · offline';
+      pill.textContent = on ? `${bridge.toUpperCase()} · connected` : `${bridge.toUpperCase()} · offline`;
       pill.classList.toggle('live', on);
-      pill.classList.toggle('mock', !on);
+      pill.classList.toggle('mock', !on || bridge === 'mock');
     }
-    if (on) logAdvisory('ok', `Connected mock bridge · site ${$('conn-site')?.value || '—'}`);
+    if (on) logAdvisory('ok', label || `Connected ${bridge} · site ${$('conn-site')?.value || '—'}`);
   }
+
+  function bridgeOpts() {
+    const bridge = $('conn-bridge')?.value || 'mock';
+    state.bridge = bridge;
+    return {
+      bridge,
+      site: $('conn-site')?.value || '',
+      statusPath: $('conn-status-path')?.value || '',
+      mode: 'perfect',
+    };
+  }
+
+  $('conn-bridge')?.addEventListener('change', () => {
+    const b = $('conn-bridge')?.value || 'mock';
+    state.bridge = b;
+    const wrap = $('fio-path-wrap');
+    if (wrap) wrap.classList.toggle('hidden', b !== 'fio' && b !== 'file');
+  });
 
   $('btn-min')?.addEventListener('click', () => api.minimize?.());
   $('btn-max')?.addEventListener('click', () => api.maximize?.());
   $('btn-close')?.addEventListener('click', () => api.close?.());
-  $('btn-connect')?.addEventListener('click', () => setConnected(true));
+  $('btn-connect')?.addEventListener('click', async () => {
+    const opts = bridgeOpts();
+    if (typeof api.bridgeConnect !== 'function') {
+      setConnected(true, 'UI-only connect (restart ARGUS for bridge IPC)');
+      return;
+    }
+    const res = await api.bridgeConnect(opts);
+    if (!res?.ok) {
+      logAdvisory('warn', res?.error || res?.message || 'Connect failed');
+      return;
+    }
+    setConnected(true, res.message || `Connected ${opts.bridge}`);
+  });
   $('btn-sim-tick')?.addEventListener('click', () => {
     if (!state.connected) setConnected(true);
     simTick();
@@ -180,31 +214,78 @@
     }
   }
 
+  function applyAnomalyResults(res, title) {
+    const n = res.anomaly_count || 0;
+    state.lastAnomalies = res.anomalies || [];
+    state.lastBaselineStamp = res.baseline_stamp || state.lastBaselineStamp;
+    if ($('btn-explain')) $('btn-explain').disabled = !state.lastAnomalies.length;
+    logAdvisory(n ? 'warn' : 'ok', `${title}: ${n} abnormalit(ies) vs ${res.baseline_stamp || 'baseline'}`);
+    state.lastAnomalies.slice(0, 8).forEach((a) => logAdvisory('warn', `${a.tag}: ${a.message}`));
+    if ($('baseline-status')) {
+      $('baseline-status').textContent = `${title} · ${n} anomalies vs ${res.baseline_stamp || '—'}`;
+    }
+    const peHit = state.lastAnomalies.find((a) => (a.domain || '') === 'photoeye');
+    if (peHit) {
+      const peName = String(peHit.tag || '').split('.')[0];
+      state.pes.forEach((p) => {
+        if (p.tag === peName || String(peHit.tag).includes(p.tag)) p.chatter = Math.max(p.chatter, 0.55);
+      });
+      renderPes();
+    }
+  }
+
   $('btn-assess')?.addEventListener('click', async () => {
-    if (typeof api.baselineAssess !== 'function') {
-      logAdvisory('warn', 'Baseline API missing — restart ARGUS desktop app');
+    const opts = bridgeOpts();
+    const useBridge = typeof api.bridgeCaptureFreeze === 'function';
+    if ($('baseline-status')) {
+      $('baseline-status').textContent = `Capturing assessment via ${opts.bridge}…`;
+    }
+    logAdvisory('info', `Assessment capture (${opts.bridge}) for ${opts.site || 'site'} — freeze baseline`);
+    let res;
+    if (useBridge) {
+      res = await api.bridgeCaptureFreeze({
+        ...opts,
+        seconds: opts.bridge === 'mock' ? 8 : 20,
+        hz: 5,
+        label: 'commissioning',
+      });
+    } else if (typeof api.baselineAssess === 'function') {
+      res = await api.baselineAssess({ site: opts.site, label: 'commissioning' });
+    } else {
+      logAdvisory('warn', 'Bridge API missing — restart ARGUS');
       return;
     }
-    const site = $('conn-site')?.value || 'MSCRENO_MSCRENOSHIP';
-    if ($('baseline-status')) $('baseline-status').textContent = 'Running assessment (mock perfect conditions)…';
-    logAdvisory('info', `Assessment started for ${site} — perfect-condition baseline capture`);
-    const res = await api.baselineAssess({ site, label: 'commissioning' });
     if (!res?.ok) {
-      logAdvisory('warn', res?.error || 'Assessment failed');
+      logAdvisory('warn', res?.error || res?.message || 'Assessment failed');
       if ($('baseline-status')) $('baseline-status').textContent = res?.error || 'Failed';
       return;
     }
     const b = res.baseline || {};
-    logAdvisory(
-      'ok',
-      res.message || `Baseline frozen · ${b.metric_count || 0} metrics · ${b.stamp || ''}`
-    );
+    state.lastBaselineStamp = b.stamp || '';
+    logAdvisory('ok', res.message || `Baseline frozen · ${b.metric_count || 0} metrics`);
     if ($('baseline-status')) {
       $('baseline-status').textContent =
-        `Frozen ${b.stamp} · ${b.metric_count} metrics · ${(res.watchlist || {}).tag_count || '?'} tags watched`;
+        `Frozen ${b.stamp} · ${b.metric_count} metrics · bridge ${opts.bridge}`;
     }
-    setConnected(true);
+    setConnected(true, res.bridge?.message);
     refreshBaselines();
+  });
+
+  $('btn-observe')?.addEventListener('click', async () => {
+    if (typeof api.baselineCompare !== 'function') {
+      logAdvisory('warn', 'Observe needs baseline compare API — restart ARGUS');
+      return;
+    }
+    const site = $('conn-site')?.value || '';
+    // For now observe uses compare without forced drift (mock perfect) —
+    // FIO live compare will use capture window in next iteration.
+    if ($('baseline-status')) $('baseline-status').textContent = 'Observe cycle vs baseline…';
+    const res = await api.baselineCompare({ site, drift: false });
+    if (!res?.ok) {
+      logAdvisory('warn', res?.error || 'Observe failed — freeze a baseline first');
+      return;
+    }
+    applyAnomalyResults(res, 'Observe');
   });
 
   $('btn-compare-drift')?.addEventListener('click', async () => {
@@ -219,23 +300,36 @@
       logAdvisory('warn', res?.error || 'Compare failed — run assessment first');
       return;
     }
-    const n = res.anomaly_count || 0;
-    logAdvisory(n ? 'warn' : 'ok', `Vs baseline ${res.baseline_stamp}: ${n} abnormalit(ies)`);
-    (res.anomalies || []).slice(0, 8).forEach((a) => {
-      logAdvisory('warn', `${a.tag}: ${a.message}`);
+    applyAnomalyResults(res, 'Drift demo');
+  });
+
+  $('btn-explain')?.addEventListener('click', async () => {
+    if (typeof api.adviseExplain !== 'function') {
+      logAdvisory('warn', 'Advise API missing — restart ARGUS');
+      return;
+    }
+    if (!state.lastAnomalies.length) {
+      logAdvisory('warn', 'No anomalies yet — Observe or Drift demo first');
+      return;
+    }
+    logAdvisory('info', 'Asking SpaceXAI to explain anomalies (coach only — no PLC writes)…');
+    const res = await api.adviseExplain({
+      anomalies: state.lastAnomalies,
+      site: $('conn-site')?.value || '',
+      baselineStamp: state.lastBaselineStamp,
     });
-    if ($('baseline-status')) {
-      $('baseline-status').textContent = `Compare done · ${n} anomalies vs ${res.baseline_stamp}`;
+    if (!res?.ok) {
+      logAdvisory('warn', res?.error || 'Explain failed');
+      return;
     }
-    // Reflect a hot PE in the sample panel when anomalies mention PE
-    const peHit = (res.anomalies || []).find((a) => (a.domain || '') === 'photoeye');
-    if (peHit) {
-      const peName = String(peHit.tag || '').split('.')[0];
-      state.pes.forEach((p) => {
-        if (p.tag === peName || peHit.tag.includes(p.tag)) p.chatter = Math.max(p.chatter, 0.55);
-      });
-      renderPes();
-    }
+    logAdvisory('ok', `Advisories via ${res.mode || '?'}${res.note ? ` — ${res.note}` : ''}`);
+    (res.advisories || []).forEach((a) => {
+      const checks = (a.checks || []).slice(0, 3).join('; ');
+      logAdvisory(
+        a.severity === 'warn' ? 'warn' : 'info',
+        `${a.tag || ''}: ${a.summary || ''}${checks ? ` · checks: ${checks}` : ''}`
+      );
+    });
   });
 
   function tickClock() {

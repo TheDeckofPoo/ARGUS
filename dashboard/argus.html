@@ -78,27 +78,39 @@
       </label>
       <label class="block text-[10px] text-slate-500">Bridge
         <select id="conn-bridge" class="mt-1 w-full bg-[#070b12] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
-          <option value="mock">Mock replay (Phase 0)</option>
-          <option value="csv" disabled>CSV / tag dump (Phase 1)</option>
-          <option value="opc" disabled>OPC UA (Phase 2)</option>
-          <option value="logix" disabled>Logix read-only (Phase 2)</option>
+          <option value="mock">Mock (synthetic)</option>
+          <option value="fio">Factory I/O (fio_live_status.json)</option>
+          <option value="file">Generic snapshot JSON file</option>
+          <option value="opc" disabled>OPC UA (later)</option>
+          <option value="cip" disabled>EtherNet/IP (later)</option>
         </select>
       </label>
+      <label id="fio-path-wrap" class="hidden block text-[10px] text-slate-500">FIO status JSON
+        <input id="conn-status-path" type="text" class="mt-1 w-full bg-[#070b12] border border-slate-700 rounded-lg px-2 py-1 text-[10px] mono text-slate-300"
+          placeholder="…/fio_live_status.json"
+          value="C:\dev\worktree\Rockwell_GitHub\intake-outputs\MGE9_MCP05\exports\emulation\fio_live_status.json" />
+      </label>
       <button type="button" id="btn-connect" class="w-full py-2 rounded-xl text-xs font-semibold bg-cyan-900/40 border border-cyan-700 text-cyan-200 hover:bg-cyan-900/60">
-        <i class="fa-solid fa-plug mr-1"></i>Connect (mock)
+        <i class="fa-solid fa-plug mr-1"></i>Connect bridge
       </button>
 
       <div class="border-t border-slate-800 pt-3 space-y-2">
-        <div class="text-xs uppercase tracking-wider text-slate-500">Phase 1 · Assessment</div>
+        <div class="text-xs uppercase tracking-wider text-slate-500">Assessment → baseline</div>
         <p class="text-[9px] text-slate-600 leading-relaxed">
-          Perfect-condition run → freeze <span class="mono text-slate-400">baseline.json</span> for this site.
-          Uses Site Forge workbook tags when available.
+          Capture from the connected bridge under perfect conditions → freeze baseline.
+          Residuals decide abnormalities; SpaceXAI explains.
         </p>
         <button type="button" id="btn-assess" class="w-full py-2 rounded-xl text-xs font-semibold bg-amber-950/50 border border-amber-700/60 text-amber-200 hover:bg-amber-950/80">
-          <i class="fa-solid fa-clipboard-check mr-1"></i>Run assessment · freeze baseline
+          <i class="fa-solid fa-clipboard-check mr-1"></i>Capture assessment · freeze baseline
+        </button>
+        <button type="button" id="btn-observe" class="w-full py-1.5 rounded-lg text-[10px] border border-cyan-800/50 text-cyan-300 hover:bg-cyan-950/40">
+          <i class="fa-solid fa-eye mr-1"></i>Observe vs baseline (one cycle)
         </button>
         <button type="button" id="btn-compare-drift" class="w-full py-1.5 rounded-lg text-[10px] border border-slate-700 text-slate-300 hover:border-amber-700/50">
-          <i class="fa-solid fa-chart-line mr-1"></i>Compare vs baseline (inject drift demo)
+          <i class="fa-solid fa-chart-line mr-1"></i>Demo drift compare (mock)
+        </button>
+        <button type="button" id="btn-explain" class="w-full py-1.5 rounded-lg text-[10px] border border-violet-800/50 text-violet-300 hover:bg-violet-950/40" disabled>
+          <i class="fa-solid fa-brain mr-1"></i>Explain anomalies (SpaceXAI)
         </button>
         <div id="baseline-status" class="text-[9px] text-slate-500 mono leading-relaxed">No baseline loaded yet.</div>
         <div id="baseline-list" class="max-h-28 overflow-y-auto space-y-1 text-[9px] text-slate-500"></div>
