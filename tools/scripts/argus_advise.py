@@ -49,7 +49,17 @@ def _prism_search(query: str, limit: int = 4) -> list[dict]:
         return []
     try:
         r = subprocess.run(
-            [sys.executable, str(entry), "search", query, "--limit", str(limit), "--json"],
+            [
+                sys.executable,
+                str(entry),
+                "search",
+                query,
+                "--limit",
+                str(limit),
+                "--json",
+                "--status",
+                "production",
+            ],
             cwd=str(PRISM_ROOT),
             capture_output=True,
             text=True,
